@@ -375,22 +375,61 @@ document.getElementById('b3').addEventListener('click', function() {
   if (fvb.files[0]) fd.append('botImage',       fvb.files[0], fvb.files[0].name);
   if (fli.files[0]) fd.append('loginImage',     fli.files[0], fli.files[0].name);
 
-  fetch(SCRIPT_URL, { method: 'POST', body: fd })
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      if (data.status === 'ok') {
-        document.getElementById('hero').style.display = 'none';
-        document.querySelector('.fc').style.display = 'none';
-        document.getElementById('okScreen').classList.add('show');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else { throw new Error(data.message || 'Erreur'); }
-    })
-    .catch(function(err) {
-      btn.disabled = false;
-      btn.innerHTML = 'Envoyer ma configuration <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>';
-      showErr('Erreur d\'envoi', 'Une erreur est survenue. Veuillez r\u00e9essayer.');
-      console.error(err);
+  // Convertir les fichiers en base64 puis envoyer
+  var fileFields = [
+    { key: 'logoSquare',     el: document.getElementById('fls') },
+    { key: 'logoHorizontal', el: document.getElementById('flh') },
+    { key: 'botImage',       el: document.getElementById('fvb') },
+    { key: 'loginImage',     el: document.getElementById('fli') }
+  ];
+
+  function readFileAsBase64(file, callback) {
+    if (!file) { callback(null, null, null); return; }
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var b64 = e.target.result.split(',')[1];
+      callback(b64, file.name, file.type);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  var results = {};
+  var pending = fileFields.length;
+
+  fileFields.forEach(function(f) {
+    var file = f.el.files[0] || null;
+    readFileAsBase64(file, function(b64, name, mime) {
+      if (b64) {
+        results[f.key + '_data'] = b64;
+        results[f.key + '_name'] = name;
+        results[f.key + '_mime'] = mime;
+      }
+      pending--;
+      if (pending === 0) sendData();
     });
+  });
+
+  function sendData() {
+    // Ajouter les fichiers base64 au FormData
+    Object.keys(results).forEach(function(k) { fd.append(k, results[k]); });
+
+    fetch(SCRIPT_URL, { method: 'POST', body: fd })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.status === 'ok') {
+          document.getElementById('hero').style.display = 'none';
+          document.querySelector('.fc').style.display = 'none';
+          document.getElementById('okScreen').classList.add('show');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else { throw new Error(data.message || 'Erreur'); }
+      })
+      .catch(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = 'Envoyer ma configuration <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>';
+        showErr('Erreur d\'envoi', 'Une erreur est survenue. Veuillez réessayer.');
+        console.error(err);
+      });
+  }
 });
 
 // ---- Toast ----
